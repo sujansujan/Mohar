@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mohar</string>
+    <string name="app_name_nepali">मोहर</string>
+    <string name="notification_listener_label">Mohar Auto-Capture</string>
+    <string name="widget_description">Quick log Cash, Digital spending, or scan a bill</string>
+    <string name="qs_tile_label">Log Cash</string>
+</resources>

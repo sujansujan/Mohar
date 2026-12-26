@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Nepali Mohar coin: outer circle + sacred octagonal Ashtamangala frame + central diamond & petal motif in Lokta Cream -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FAF6F0"
+        android:strokeWidth="2.8"
+        android:pathData="M54,23 A31,31 0 1,0 54,85 A31,31 0 1,0 54,23 Z" />
+
+    <!-- Octagonal inner Mohar coin bezel -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FAF6F0"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M44,29 L64,29 L79,44 L79,64 L64,79 L44,79 L29,64 L29,44 Z" />
+
+    <!-- Cardinal coin beads (dots at 8 vertices) -->
+    <path
+        android:fillColor="#FAF6F0"
+        android:pathData="M54,25.5 A1.6,1.6 0 1,0 54,28.7 A1.6,1.6 0 1,0 54,25.5 Z M54,79.3 A1.6,1.6 0 1,0 54,82.5 A1.6,1.6 0 1,0 54,79.3 Z M25.5,54 A1.6,1.6 0 1,0 28.7,54 A1.6,1.6 0 1,0 25.5,54 Z M79.3,54 A1.6,1.6 0 1,0 82.5,54 A1.6,1.6 0 1,0 79.3,54 Z" />
+
+    <!-- Central stylized Mohar emblem: Himalayan peak + sacred coin square -->
+    <path
+        android:fillColor="#FAF6F0"
+        android:pathData="M54,38 L66,54 L54,70 L42,54 Z" />
+    <path
+        android:fillColor="#C83E37"
+        android:pathData="M54,44.5 L60.5,54 L54,63.5 L47.5,54 Z" />
+    <path
+        android:fillColor="#FAF6F0"
+        android:pathData="M54,50.5 A3.5,3.5 0 1,0 54,57.5 A3.5,3.5 0 1,0 54,50.5 Z" />
+</vector>
