@@ -2,6 +2,18 @@
 
 All notable changes to **Mohar (मोहर)** are documented in this file.
 
+## [1.0.2] - 2026-12-27
+
+Smooth, snappy native motion polish across navigation, settings, and interactive controls.
+
+### Improved
+- **Zappy Screen & Settings Transitions (`MoharMotion`):**
+  - Replaced Compose Navigation's slow 700ms default crossfade with crisp ~180–210ms exponential-deceleration transitions (`push`/`pop` horizontal parallax glide for Settings & sub-screens, instant 130ms fade+scale for bottom tabs, and crisp vertical sheet rise for Add/Edit Entry and Bill Scanner).
+  - Eliminated the `Scaffold` padding/inset layout jump when navigating into or back from Settings sub-screens; bottom bar and FAB now animate smoothly out and back in without shifting screen coordinates.
+- **Tactile Micro-Interactions Everywhere:**
+  - Pure GPU micro-scale press feedback (`tactilePressScale`) on Settings rows, clickable ledger cards, and numeric keypad keys.
+  - Spring-rotated `+` FAB icon, smooth 175ms expand/collapse on Home Search and Review Inbox (with animated chevron), smooth animated budget progress bars, and animated ledger item placement when filtering by account or search query.
+
 ## [1.0.1] - 2026-12-27
 
 A tactile and daily-usability polish release built for faster Nepali transaction entry and ledger triage.

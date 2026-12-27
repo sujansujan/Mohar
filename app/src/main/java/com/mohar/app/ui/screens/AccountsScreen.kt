@@ -1,5 +1,7 @@
 package com.mohar.app.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,11 +9,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +30,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import com.mohar.app.ui.components.MoharIcons
+import com.mohar.app.ui.components.MoharMotion
 import com.mohar.app.ui.components.rememberMoharHaptics
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -93,11 +100,14 @@ fun AccountsScreen(
         else uiState.sapatiRecords.filter { it.type == sapatiFilter }
     }
 
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 128.dp),
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 196.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -470,8 +480,13 @@ private fun SapatiRowCard(
                 }
             }
 
+            val animatedRatio by animateFloatAsState(
+                targetValue = ratio.coerceIn(0f, 1f),
+                animationSpec = tween(240, easing = MoharMotion.SnappyDecel),
+                label = "sapatiProgress"
+            )
             LinearProgressIndicator(
-                progress = { ratio },
+                progress = { animatedRatio },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)

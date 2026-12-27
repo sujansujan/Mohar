@@ -9,19 +9,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import com.mohar.app.ui.components.MoharIcons
+import com.mohar.app.ui.components.MoharMotion
 import com.mohar.app.ui.components.rememberMoharHaptics
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -42,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -189,7 +193,14 @@ private fun MoharAppRoot(
             BottomTab(Routes.SETTINGS, "Settings", Icons.Default.Settings)
         )
     }
-    val showMainChrome = currentRoute in tabs.map { it.route }
+    val mainRoutes = remember(tabs) { tabs.map { it.route }.toSet() }
+    val modalRoutes = remember { setOf(Routes.ADD_ENTRY, Routes.ADD_CASH, Routes.EDIT_ENTRY, Routes.SCANNER) }
+    val showMainChrome = currentRoute in mainRoutes
+    val fabRotation by animateFloatAsState(
+        targetValue = if (fabExpanded) 45f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 850f),
+        label = "fabRotation"
+    )
 
     LaunchedEffect(snackbarMessage) {
         if (snackbarMessage != null) {
@@ -226,8 +237,13 @@ private fun MoharAppRoot(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showMainChrome) {
+            AnimatedVisibility(
+                visible = showMainChrome,
+                enter = MoharMotion.chromeBarEnter,
+                exit = MoharMotion.chromeBarExit
+            ) {
                 NavigationBar(
                     containerColor = MoharTheme.colors.cardSurface,
                     tonalElevation = 0.dp
@@ -254,12 +270,20 @@ private fun MoharAppRoot(
             }
         },
         floatingActionButton = {
-            if (showMainChrome) {
+            AnimatedVisibility(
+                visible = showMainChrome,
+                enter = MoharMotion.fabEnter,
+                exit = MoharMotion.fabExit
+            ) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    AnimatedVisibility(visible = fabExpanded) {
+                    AnimatedVisibility(
+                        visible = fabExpanded,
+                        enter = MoharMotion.fabSpeedDialEnter,
+                        exit = MoharMotion.fabSpeedDialExit
+                    ) {
                         Column(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -297,7 +321,11 @@ private fun MoharAppRoot(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (!fabExpanded) {
+                        AnimatedVisibility(
+                            visible = !fabExpanded,
+                            enter = MoharMotion.fabEnter,
+                            exit = MoharMotion.fabExit
+                        ) {
                             SmallFloatingActionButton(
                                 onClick = {
                                     haptics.keypad()
@@ -318,19 +346,56 @@ private fun MoharAppRoot(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
                             Icon(
-                                imageVector = if (fabExpanded) Icons.Default.Close else Icons.Default.Add,
-                                contentDescription = if (fabExpanded) "Close actions" else "Add entry"
+                                imageVector = Icons.Default.Add,
+                                contentDescription = if (fabExpanded) "Close actions" else "Add entry",
+                                modifier = Modifier.graphicsLayer { rotationZ = fabRotation }
                             )
                         }
                     }
                 }
             }
         }
-    ) { innerPadding ->
+    ) { _ ->
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = if (showMainChrome) Modifier.padding(innerPadding) else Modifier
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = {
+                val from = initialState.destination.route
+                val to = targetState.destination.route
+                when {
+                    from in mainRoutes && to in mainRoutes -> MoharMotion.tabEnter
+                    to in modalRoutes -> MoharMotion.modalEnter
+                    else -> MoharMotion.pushEnter
+                }
+            },
+            exitTransition = {
+                val from = initialState.destination.route
+                val to = targetState.destination.route
+                when {
+                    from in mainRoutes && to in mainRoutes -> MoharMotion.tabExit
+                    to in modalRoutes -> MoharMotion.modalExit
+                    else -> MoharMotion.pushExit
+                }
+            },
+            popEnterTransition = {
+                val from = initialState.destination.route
+                val to = targetState.destination.route
+                when {
+                    from in mainRoutes && to in mainRoutes -> MoharMotion.tabEnter
+                    from in modalRoutes -> MoharMotion.modalPopEnter
+                    else -> MoharMotion.popEnter
+                }
+            },
+            popExitTransition = {
+                val from = initialState.destination.route
+                val to = targetState.destination.route
+                when {
+                    from in mainRoutes && to in mainRoutes -> MoharMotion.tabExit
+                    from in modalRoutes -> MoharMotion.modalPopExit
+                    else -> MoharMotion.popExit
+                }
+            }
         ) {
             composable(Routes.HOME) {
                 HomeScreen(

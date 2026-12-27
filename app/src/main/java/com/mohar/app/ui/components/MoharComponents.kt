@@ -2,8 +2,10 @@ package com.mohar.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -186,16 +189,18 @@ fun LedgerCard(
     val shape = RoundedCornerShape(16.dp)
     val border = BorderStroke(1.dp, borderColor)
     if (onClick != null) {
+        val interactionSource = remember { MutableInteractionSource() }
         Card(
             onClick = {
                 haptics.tap()
                 onClick()
             },
-            modifier = modifier,
+            modifier = modifier.tactilePressScale(interactionSource, pressedScale = 0.985f),
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = containerColor),
             border = border,
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            interactionSource = interactionSource
         ) {
             content()
         }
@@ -504,12 +509,17 @@ fun CompactNumericKeypad(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 for (key in row) {
+                    val keyInteraction = remember(key) { MutableInteractionSource() }
                     Surface(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .tactilePressScale(keyInteraction, pressedScale = 0.94f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable {
+                            .clickable(
+                                interactionSource = keyInteraction,
+                                indication = LocalIndication.current
+                            ) {
                                 when (key) {
                                     "DEL" -> {
                                         haptics.keypad()
