@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import com.mohar.app.ui.components.MoharIcons
+import com.mohar.app.ui.components.rememberMoharHaptics
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -173,10 +174,12 @@ private fun MoharAppRoot(
 ) {
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val haptics = rememberMoharHaptics()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
     var fabExpanded by remember { mutableStateOf(false) }
+    var selectedAccountFilterId by remember { mutableStateOf<String?>(null) }
 
     val tabs = remember {
         listOf(
@@ -233,6 +236,7 @@ private fun MoharAppRoot(
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = {
+                                haptics.tap()
                                 fabExpanded = false
                                 navController.navigate(tab.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
@@ -262,6 +266,7 @@ private fun MoharAppRoot(
                         ) {
                             ExtendedFloatingActionButton(
                                 onClick = {
+                                    haptics.keypad()
                                     fabExpanded = false
                                     navController.navigate(Routes.SCANNER)
                                 },
@@ -274,6 +279,7 @@ private fun MoharAppRoot(
                             }
                             ExtendedFloatingActionButton(
                                 onClick = {
+                                    haptics.keypad()
                                     fabExpanded = false
                                     navController.navigate(Routes.ADD_ENTRY)
                                 },
@@ -293,7 +299,10 @@ private fun MoharAppRoot(
                     ) {
                         if (!fabExpanded) {
                             SmallFloatingActionButton(
-                                onClick = { navController.navigate(Routes.SCANNER) },
+                                onClick = {
+                                    haptics.keypad()
+                                    navController.navigate(Routes.SCANNER)
+                                },
                                 containerColor = MoharTheme.colors.cardSurface,
                                 contentColor = MaterialTheme.colorScheme.primary
                             ) {
@@ -301,7 +310,10 @@ private fun MoharAppRoot(
                             }
                         }
                         FloatingActionButton(
-                            onClick = { fabExpanded = !fabExpanded },
+                            onClick = {
+                                haptics.keypad()
+                                fabExpanded = !fabExpanded
+                            },
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
@@ -323,10 +335,14 @@ private fun MoharAppRoot(
             composable(Routes.HOME) {
                 HomeScreen(
                     uiState = uiState,
+                    selectedAccountFilterId = selectedAccountFilterId,
+                    onSelectAccountFilter = { selectedAccountFilterId = it },
                     onPreviousPeriod = viewModel::previousPeriod,
                     onNextPeriod = viewModel::nextPeriod,
                     onToggleCalendarMode = viewModel::toggleCalendarMode,
-                    onApprovePending = { tx -> viewModel.approvePending(tx) },
+                    onApprovePending = { tx, categoryId ->
+                        viewModel.approvePending(tx, categoryId = categoryId ?: tx.categoryId)
+                    },
                     onApproveAllPending = viewModel::approveAllPending,
                     onDismissPending = viewModel::dismissPending,
                     onEditTransaction = { id -> navController.navigate("entry/$id") },
@@ -363,6 +379,14 @@ private fun MoharAppRoot(
             composable(Routes.ACCOUNTS) {
                 AccountsScreen(
                     uiState = uiState,
+                    onViewAccountLedger = { accountId ->
+                        selectedAccountFilterId = accountId
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onSaveAccount = viewModel::saveAccount,
                     onReconcileAccount = viewModel::reconcileAccount,
                     onOpenStatementImport = { navController.navigate(Routes.SETTINGS_STATEMENT) },

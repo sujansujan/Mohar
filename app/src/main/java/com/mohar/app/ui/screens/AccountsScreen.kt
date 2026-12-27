@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import com.mohar.app.ui.components.MoharIcons
+import com.mohar.app.ui.components.rememberMoharHaptics
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +67,7 @@ import kotlin.math.abs
 @Composable
 fun AccountsScreen(
     uiState: MoharUiState,
+    onViewAccountLedger: (accountId: String) -> Unit,
     onSaveAccount: (id: String?, name: String, type: AccountType, bankName: String, last4: String, openingPaisa: Long) -> Unit,
     onReconcileAccount: (accountId: String, accountName: String, actualBalancePaisa: Long) -> Unit,
     onOpenStatementImport: () -> Unit,
@@ -73,6 +76,7 @@ fun AccountsScreen(
     onDeleteSapati: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberMoharHaptics()
     var reconcileTarget by remember { mutableStateOf<com.mohar.app.data.repository.AccountWithBalance?>(null) }
     var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var showAddAccountDialog by remember { mutableStateOf(false) }
@@ -93,7 +97,7 @@ fun AccountsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 128.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -114,7 +118,10 @@ fun AccountsScreen(
                     )
                 }
                 OutlinedButton(
-                    onClick = { showAddAccountDialog = true },
+                    onClick = {
+                        haptics.tap()
+                        showAddAccountDialog = true
+                    },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
@@ -149,7 +156,10 @@ fun AccountsScreen(
                         )
                     }
                     Button(
-                        onClick = { cashAccountItem?.let { reconcileTarget = it } },
+                        onClick = {
+                            haptics.tap()
+                            cashAccountItem?.let { reconcileTarget = it }
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         ),
@@ -184,7 +194,7 @@ fun AccountsScreen(
 
             LedgerCard(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { editingAccount = acc }
+                onClick = { onViewAccountLedger(acc.id) }
             ) {
                 Row(
                     modifier = Modifier
@@ -225,11 +235,30 @@ fun AccountsScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = if (item.balancePaisa < 0L) MoharTheme.colors.expense else MaterialTheme.colorScheme.onSurface
                         )
-                        TextButton(
-                            onClick = { reconcileTarget = item },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                        ) {
-                            Text("Reconcile", style = MaterialTheme.typography.labelSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    haptics.tap()
+                                    reconcileTarget = item
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                            ) {
+                                Text("Reconcile", style = MaterialTheme.typography.labelSmall)
+                            }
+                            IconButton(
+                                onClick = {
+                                    haptics.tap()
+                                    editingAccount = acc
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit account",
+                                    tint = MoharTheme.colors.textSecondary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -250,7 +279,10 @@ fun AccountsScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 OutlinedButton(
-                    onClick = { showAddSapatiDialog = true },
+                    onClick = {
+                        haptics.tap()
+                        showAddSapatiDialog = true
+                    },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
@@ -262,17 +294,26 @@ fun AccountsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = sapatiFilter == null,
-                    onClick = { sapatiFilter = null },
+                    onClick = {
+                        haptics.tap()
+                        sapatiFilter = null
+                    },
                     label = { Text("All") }
                 )
                 FilterChip(
                     selected = sapatiFilter == SapatiType.LENT,
-                    onClick = { sapatiFilter = SapatiType.LENT },
+                    onClick = {
+                        haptics.tap()
+                        sapatiFilter = SapatiType.LENT
+                    },
                     label = { Text("Lent (${CurrencyFormatter.formatCompactPaisa(uiState.sapatiSummary.totalLentOutstandingPaisa, showPrefix = false)})") }
                 )
                 FilterChip(
                     selected = sapatiFilter == SapatiType.BORROWED,
-                    onClick = { sapatiFilter = SapatiType.BORROWED },
+                    onClick = {
+                        haptics.tap()
+                        sapatiFilter = SapatiType.BORROWED
+                    },
                     label = { Text("Borrowed (${CurrencyFormatter.formatCompactPaisa(uiState.sapatiSummary.totalBorrowedOutstandingPaisa, showPrefix = false)})") }
                 )
             }

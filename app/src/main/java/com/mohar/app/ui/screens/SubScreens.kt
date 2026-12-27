@@ -58,6 +58,7 @@ import com.mohar.app.ui.MoharUiState
 import com.mohar.app.ui.components.LedgerCard
 import com.mohar.app.ui.components.TabularAmountText
 import com.mohar.app.ui.components.categoryIconFor
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.util.CurrencyFormatter
 import com.mohar.app.util.bsdate.CalendarMode
@@ -71,6 +72,7 @@ fun ParserTestBenchScreen(
     onSendSampleToInbox: (sender: String, body: String) -> Unit,
     onBack: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var senderInput by remember { mutableStateOf("NABIL_ALERT") }
     var smsInput by remember {
         mutableStateOf(
@@ -103,12 +105,12 @@ fun ParserTestBenchScreen(
             TopAppBar(
                 title = { Text("Parser Test Bench") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAddRuleDialog = true }) {
+                    IconButton(onClick = { haptics.tap(); showAddRuleDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add regex rule")
                     }
                 },
@@ -138,6 +140,7 @@ fun ParserTestBenchScreen(
                     samples.forEach { (label, pair) ->
                         SuggestionChip(
                             onClick = {
+                                haptics.tap()
                                 senderInput = pair.first
                                 smsInput = pair.second
                             },
@@ -199,7 +202,10 @@ fun ParserTestBenchScreen(
 
                             Spacer(modifier = Modifier.height(6.dp))
                             Button(
-                                onClick = { onSendSampleToInbox(senderInput, smsInput) },
+                                onClick = {
+                                    haptics.confirm()
+                                    onSendSampleToInbox(senderInput, smsInput)
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Simulate Capture into Review Inbox")
@@ -226,7 +232,7 @@ fun ParserTestBenchScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    OutlinedButton(onClick = { showAddRuleDialog = true }) {
+                    OutlinedButton(onClick = { haptics.tap(); showAddRuleDialog = true }) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Add Rule")
@@ -255,7 +261,7 @@ fun ParserTestBenchScreen(
                                 color = MoharTheme.colors.textSecondary
                             )
                         }
-                        IconButton(onClick = { onDeleteCustomRule(rule.id) }) {
+                        IconButton(onClick = { haptics.reject(); onDeleteCustomRule(rule.id) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete rule")
                         }
                     }
@@ -291,6 +297,7 @@ private fun AddCustomRuleDialog(
     onDismiss: () -> Unit,
     onSave: (CustomParserRuleEntity) -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var name by remember { mutableStateOf("") }
     var senderFilter by remember { mutableStateOf("") }
     var pattern by remember { mutableStateOf("""NPR\s*([0-9,]+\.?[0-9]*)\s+paid to\s+([A-Za-z0-9 ]+)""") }
@@ -334,7 +341,7 @@ private fun AddCustomRuleDialog(
                     TransactionType.entries.forEach { t ->
                         FilterChip(
                             selected = txType == t,
-                            onClick = { txType = t },
+                            onClick = { haptics.tap(); txType = t },
                             label = { Text(t.name) }
                         )
                     }
@@ -344,6 +351,7 @@ private fun AddCustomRuleDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    haptics.confirm()
                     onSave(
                         CustomParserRuleEntity(
                             name = name.trim(),
@@ -369,6 +377,7 @@ fun CustomCategoriesScreen(
     onDeleteCategory: (CategoryEntity) -> Unit,
     onBack: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var showAdd by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -376,12 +385,12 @@ fun CustomCategoriesScreen(
             TopAppBar(
                 title = { Text("Categories") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAdd = true }) {
+                    IconButton(onClick = { haptics.tap(); showAdd = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add category")
                     }
                 },
@@ -416,7 +425,7 @@ fun CustomCategoriesScreen(
                             )
                         }
                         if (!cat.isDefault) {
-                            IconButton(onClick = { onDeleteCategory(cat) }) {
+                            IconButton(onClick = { haptics.reject(); onDeleteCategory(cat) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete")
                             }
                         }
@@ -437,12 +446,12 @@ fun CustomCategoriesScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = type == CategoryType.EXPENSE,
-                            onClick = { type = CategoryType.EXPENSE },
+                            onClick = { haptics.tap(); type = CategoryType.EXPENSE },
                             label = { Text("Expense") }
                         )
                         FilterChip(
                             selected = type == CategoryType.INCOME,
-                            onClick = { type = CategoryType.INCOME },
+                            onClick = { haptics.tap(); type = CategoryType.INCOME },
                             label = { Text("Income") }
                         )
                     }
@@ -459,6 +468,7 @@ fun CustomCategoriesScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        haptics.confirm()
                         onAddCategory(name, type, "label")
                         showAdd = false
                     },
@@ -479,6 +489,7 @@ fun RecurringBillsScreen(
     onMarkPaid: (RecurringBillEntity) -> Unit,
     onBack: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var showAdd by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -486,12 +497,12 @@ fun RecurringBillsScreen(
             TopAppBar(
                 title = { Text("Recurring Bills") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAdd = true }) {
+                    IconButton(onClick = { haptics.tap(); showAdd = true }) {
                         Icon(Icons.Default.Add, contentDescription = "Add recurring bill")
                     }
                 },
@@ -555,14 +566,14 @@ fun RecurringBillsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedButton(
-                                    onClick = { onMarkPaid(bill) },
+                                    onClick = { haptics.confirm(); onMarkPaid(bill) },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Mark Paid (Log Expense)")
                                 }
-                                IconButton(onClick = { onDeleteBill(bill.id) }) {
+                                IconButton(onClick = { haptics.reject(); onDeleteBill(bill.id) }) {
                                     Icon(Icons.Default.Delete, contentDescription = "Delete bill")
                                 }
                             }
@@ -613,12 +624,12 @@ fun RecurringBillsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = calMode == CalendarMode.BS,
-                            onClick = { calMode = CalendarMode.BS },
+                            onClick = { haptics.tap(); calMode = CalendarMode.BS },
                             label = { Text("BS Month") }
                         )
                         FilterChip(
                             selected = calMode == CalendarMode.AD,
-                            onClick = { calMode = CalendarMode.AD },
+                            onClick = { haptics.tap(); calMode = CalendarMode.AD },
                             label = { Text("AD Month") }
                         )
                     }
@@ -629,6 +640,7 @@ fun RecurringBillsScreen(
                 val day = (dayStr.toIntOrNull() ?: 1).coerceIn(1, 30)
                 TextButton(
                     onClick = {
+                        haptics.confirm()
                         onSaveBill(
                             RecurringBillEntity(
                                 title = title.trim(),

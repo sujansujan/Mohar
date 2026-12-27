@@ -50,6 +50,7 @@ import com.mohar.app.ui.components.MonthPeriodSelector
 import com.mohar.app.ui.components.SpendingDonutChart
 import com.mohar.app.ui.components.TabularAmountText
 import com.mohar.app.ui.components.categoryIconFor
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.ui.theme.tabular
 import com.mohar.app.util.CurrencyFormatter
@@ -419,6 +420,7 @@ private fun EditBudgetDialog(
     onSave: (Long, Boolean) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var text by remember {
         mutableStateOf(
             if (currentLimitPaisa > 0L) (currentLimitPaisa / 100L).toString() else ""
@@ -441,7 +443,13 @@ private fun EditBudgetDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = applyAll, onCheckedChange = { applyAll = it })
+                    Checkbox(
+                        checked = applyAll,
+                        onCheckedChange = {
+                            haptics.tap()
+                            applyAll = it
+                        }
+                    )
                     Text(
                         text = "Apply as default every month",
                         style = MaterialTheme.typography.bodySmall
@@ -453,7 +461,10 @@ private fun EditBudgetDialog(
             TextButton(
                 onClick = {
                     val paisa = CurrencyFormatter.parseRupeesStringToPaisa(text) ?: 0L
-                    if (paisa > 0L) onSave(paisa, applyAll)
+                    if (paisa > 0L) {
+                        haptics.confirm()
+                        onSave(paisa, applyAll)
+                    }
                 }
             ) {
                 Text("Save")
@@ -462,11 +473,21 @@ private fun EditBudgetDialog(
         dismissButton = {
             Row {
                 if (existingBudgetId != null) {
-                    TextButton(onClick = { onDelete(existingBudgetId) }) {
+                    TextButton(
+                        onClick = {
+                            haptics.reject()
+                            onDelete(existingBudgetId)
+                        }
+                    ) {
                         Text("Remove", color = MoharTheme.colors.expense)
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = {
+                        haptics.tap()
+                        onDismiss()
+                    }
+                ) {
                     Text("Cancel")
                 }
             }

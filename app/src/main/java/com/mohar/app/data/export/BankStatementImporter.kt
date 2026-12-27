@@ -719,15 +719,15 @@ object BankStatementParser {
         accountId: String,
         accountName: String
     ): TransactionEntity {
-        val lower = "${row.description} ${row.remarks}".lowercase(Locale.ENGLISH)
-        val defaultCat = when {
-            row.type == TransactionType.INCOME && lower.contains("salary") -> DefaultSeedData.CAT_SALARY_ID
-            row.type == TransactionType.INCOME -> DefaultSeedData.CAT_OTHER_INCOME_ID
-            lower.contains("charge") || lower.contains("fee") -> DefaultSeedData.CAT_FEES_ID
-            lower.contains("food") || lower.contains("chiya") || lower.contains("cafe") -> DefaultSeedData.CAT_FOOD_ID
-            lower.contains("pathao") || lower.contains("indrive") || lower.contains("fuel") -> DefaultSeedData.CAT_TRANSPORT_ID
-            lower.contains("nea") || lower.contains("worldlink") || lower.contains("isp") -> DefaultSeedData.CAT_UTILITIES_ID
-            else -> DefaultSeedData.CAT_OTHER_EXPENSE_ID
+        val autoSuggested = com.mohar.app.data.parser.NepalAutoCategorizer.suggestCategoryId(
+            type = row.type,
+            counterparty = row.description,
+            remarks = row.remarks
+        )
+        val defaultCat = autoSuggested ?: when (row.type) {
+            TransactionType.INCOME -> DefaultSeedData.CAT_OTHER_INCOME_ID
+            TransactionType.EXPENSE -> DefaultSeedData.CAT_OTHER_EXPENSE_ID
+            TransactionType.TRANSFER -> null
         }
         return TransactionEntity(
             id = UUID.randomUUID().toString(),

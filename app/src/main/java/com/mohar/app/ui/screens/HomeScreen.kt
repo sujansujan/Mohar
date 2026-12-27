@@ -3,6 +3,7 @@ package com.mohar.app.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,19 +26,22 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import com.mohar.app.ui.components.MoharIcons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohar.app.data.db.AccountEntity
 import com.mohar.app.data.db.CategoryEntity
+import com.mohar.app.data.db.CategoryType
 import com.mohar.app.data.db.TransactionEntity
 import com.mohar.app.data.db.TransactionType
 import com.mohar.app.ui.BalanceDriftAlert
@@ -55,22 +61,28 @@ import com.mohar.app.ui.MoharUiState
 import com.mohar.app.ui.components.BahiKhataHeroCard
 import com.mohar.app.ui.components.LedgerCard
 import com.mohar.app.ui.components.LedgerDoubleRule
+import com.mohar.app.ui.components.MoharHaptics
+import com.mohar.app.ui.components.MoharIcons
 import com.mohar.app.ui.components.MonthPeriodSelector
 import com.mohar.app.ui.components.TabularAmountText
 import com.mohar.app.ui.components.categoryIconFor
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.util.CurrencyFormatter
 import com.mohar.app.util.bsdate.BsDateConverter
 import com.mohar.app.util.bsdate.CalendarMode
+import java.util.Locale
 import kotlin.math.abs
 
 @Composable
 fun HomeScreen(
     uiState: MoharUiState,
+    selectedAccountFilterId: String?,
+    onSelectAccountFilter: (String?) -> Unit,
     onPreviousPeriod: () -> Unit,
     onNextPeriod: () -> Unit,
     onToggleCalendarMode: () -> Unit,
-    onApprovePending: (TransactionEntity) -> Unit,
+    onApprovePending: (tx: TransactionEntity, categoryId: String?) -> Unit,
     onApproveAllPending: () -> Unit,
     onDismissPending: (String) -> Unit,
     onEditTransaction: (String) -> Unit,
@@ -79,6 +91,8 @@ fun HomeScreen(
     onDismissBalanceDrift: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberMoharHaptics()
+
     val accountMap = remember(uiState.accountsWithBalance) {
         uiState.accountsWithBalance.associate { it.account.id to it.account }
     }
@@ -87,8 +101,37 @@ fun HomeScreen(
     }
     val calendarMode = uiState.activePeriod.calendarMode
 
-    val groupedByDay = remember(uiState.monthTransactions, calendarMode) {
-        uiState.monthTransactions
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredTransactions = remember(
+        uiState.monthTransactions,
+        selectedAccountFilterId,
+        searchQuery,
+        accountMap,
+        categoryMap
+    ) {
+        val q = searchQuery.trim().lowercase(Locale.ENGLISH)
+        uiState.monthTransactions.filter { tx ->
+            val accountMatch = selectedAccountFilterId == null ||
+                tx.accountId == selectedAccountFilterId ||
+                tx.toAccountId == selectedAccountFilterId
+            if (!accountMatch) return@filter false
+            if (q.isEmpty()) return@filter true
+            val catName = tx.categoryId?.let { categoryMap[it]?.name }.orEmpty()
+            val accName = accountMap[tx.accountId]?.name.orEmpty()
+            val toAccName = tx.toAccountId?.let { accountMap[it]?.name }.orEmpty()
+            tx.counterparty.lowercase(Locale.ENGLISH).contains(q) ||
+                tx.note.lowercase(Locale.ENGLISH).contains(q) ||
+                tx.tags.lowercase(Locale.ENGLISH).contains(q) ||
+                catName.lowercase(Locale.ENGLISH).contains(q) ||
+                accName.lowercase(Locale.ENGLISH).contains(q) ||
+                toAccName.lowercase(Locale.ENGLISH).contains(q)
+        }
+    }
+
+    val groupedByDay = remember(filteredTransactions, calendarMode) {
+        filteredTransactions
             .groupBy { BsDateConverter.formatAdIso(it.timestamp) }
             .entries
             .sortedByDescending { it.key }
@@ -98,7 +141,6 @@ fun HomeScreen(
             }
     }
 
-    // Prioritize showing active accounts (non-zero balances first, then default order) in hero strip
     val heroAccounts = remember(uiState.accountsWithBalance) {
         uiState.accountsWithBalance
             .sortedByDescending { it.balancePaisa != 0L }
@@ -115,14 +157,14 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Understated Nepali Ledger Header (no app name / offline brag badges)
+        // Understated Nepali Ledger Header with Search Toggle
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
@@ -137,10 +179,52 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
-                Text(
-                    text = todayNepali,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MoharTheme.colors.textSecondary
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = todayNepali,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MoharTheme.colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            haptics.tap()
+                            showSearch = !showSearch
+                            if (!showSearch) searchQuery = ""
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (showSearch) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = "Search ledger",
+                            tint = if (showSearch || searchQuery.isNotBlank()) MoharTheme.colors.brass else MoharTheme.colors.textSecondary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Collapsible Search Bar
+        item {
+            AnimatedVisibility(visible = showSearch) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search remarks, merchant, category (e.g. khaja, rent, pathao)...") },
+                    leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                haptics.tap()
+                                searchQuery = ""
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -169,11 +253,21 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         heroAccounts.forEach { acc ->
-                            Column(modifier = Modifier.weight(1f)) {
+                            val isSelected = selectedAccountFilterId == acc.account.id
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        haptics.tap()
+                                        onSelectAccountFilter(if (isSelected) null else acc.account.id)
+                                    }
+                                    .padding(vertical = 2.dp)
+                            ) {
                                 Text(
                                     text = acc.account.name,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.heroTextMuted,
+                                    color = if (isSelected) colors.heroBorder else colors.heroTextMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -222,7 +316,7 @@ fun HomeScreen(
             }
         }
 
-        // Live Bank Avail Bal Drift Alert (detects possible missed bank SMS)
+        // Live Bank Avail Bal Drift Alert
         if (uiState.balanceDriftAlerts.isNotEmpty()) {
             item {
                 val alert = uiState.balanceDriftAlerts.first()
@@ -244,7 +338,10 @@ fun HomeScreen(
                                 color = MoharTheme.colors.expense
                             )
                             IconButton(
-                                onClick = { onDismissBalanceDrift(alert.accountId) },
+                                onClick = {
+                                    haptics.reject()
+                                    onDismissBalanceDrift(alert.accountId)
+                                },
                                 modifier = Modifier.size(26.dp)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Dismiss", modifier = Modifier.size(16.dp))
@@ -257,13 +354,19 @@ fun HomeScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = onOpenStatementImport,
+                                onClick = {
+                                    haptics.tap()
+                                    onOpenStatementImport()
+                                },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                             ) {
                                 Text("Import Statement", style = MaterialTheme.typography.labelMedium)
                             }
                             TextButton(
-                                onClick = { onAlignBalanceDrift(alert) },
+                                onClick = {
+                                    haptics.confirm()
+                                    onAlignBalanceDrift(alert)
+                                },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text("Sync Balance", style = MaterialTheme.typography.labelMedium)
@@ -274,16 +377,21 @@ fun HomeScreen(
             }
         }
 
-        // Pending Auto-Captured Review Banner
+        // Pending Auto-Captured Review Banner (with 1-tap inline category chips!)
         if (uiState.pendingTransactions.isNotEmpty()) {
             item {
                 PendingReviewBanner(
                     pending = uiState.pendingTransactions,
                     expanded = expandReviewQueue,
                     accountMap = accountMap,
+                    categories = uiState.categories,
                     categoryMap = categoryMap,
                     calendarMode = calendarMode,
-                    onToggleExpand = { expandReviewQueue = !expandReviewQueue },
+                    haptics = haptics,
+                    onToggleExpand = {
+                        haptics.tap()
+                        expandReviewQueue = !expandReviewQueue
+                    },
                     onApprove = onApprovePending,
                     onApproveAll = onApproveAllPending,
                     onEdit = onEditTransaction,
@@ -292,25 +400,60 @@ fun HomeScreen(
             }
         }
 
-        // Transactions Section Header
+        // Account Filter Strip + Entries Header
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Entries",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "${uiState.monthTransactions.size} transactions",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MoharTheme.colors.textSecondary
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (selectedAccountFilterId != null) {
+                            "${accountMap[selectedAccountFilterId]?.name ?: "Account"} Entries"
+                        } else {
+                            "Entries"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${filteredTransactions.size} transactions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MoharTheme.colors.textSecondary
+                    )
+                }
+
+                // Compact Account Filter Chips
+                if (uiState.accountsWithBalance.size > 1) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedAccountFilterId == null,
+                            onClick = {
+                                haptics.tap()
+                                onSelectAccountFilter(null)
+                            },
+                            label = { Text("All") }
+                        )
+                        uiState.accountsWithBalance.forEach { acc ->
+                            FilterChip(
+                                selected = selectedAccountFilterId == acc.account.id,
+                                onClick = {
+                                    haptics.tap()
+                                    onSelectAccountFilter(
+                                        if (selectedAccountFilterId == acc.account.id) null else acc.account.id
+                                    )
+                                },
+                                label = { Text(acc.account.name) }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -324,13 +467,21 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "No entries for ${uiState.activePeriod.label()}",
+                            text = if (searchQuery.isNotBlank() || selectedAccountFilterId != null) {
+                                "No matching entries"
+                            } else {
+                                "No entries for ${uiState.activePeriod.label()}"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Tap + to log cash or digital spending, or scan a bill.",
+                            text = if (searchQuery.isNotBlank() || selectedAccountFilterId != null) {
+                                "Try clearing your search or account filter."
+                            } else {
+                                "Tap + to log cash or digital spending, or scan a bill."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MoharTheme.colors.textSecondary
                         )
@@ -355,6 +506,7 @@ fun HomeScreen(
                                     tx = tx,
                                     accountMap = accountMap,
                                     categoryMap = categoryMap,
+                                    haptics = haptics,
                                     onClick = { onEditTransaction(tx.id) }
                                 )
                                 if (idx < dayList.lastIndex) {
@@ -433,14 +585,20 @@ private fun PendingReviewBanner(
     pending: List<TransactionEntity>,
     expanded: Boolean,
     accountMap: Map<String, AccountEntity>,
+    categories: List<CategoryEntity>,
     categoryMap: Map<String, CategoryEntity>,
     calendarMode: CalendarMode,
+    haptics: MoharHaptics,
     onToggleExpand: () -> Unit,
-    onApprove: (TransactionEntity) -> Unit,
+    onApprove: (TransactionEntity, String?) -> Unit,
     onApproveAll: () -> Unit,
     onEdit: (String) -> Unit,
     onDismiss: (String) -> Unit
 ) {
+    val expenseCats = remember(categories) { categories.filter { it.type == CategoryType.EXPENSE } }
+    val incomeCats = remember(categories) { categories.filter { it.type == CategoryType.INCOME } }
+    val selectedCategoryOverrides = remember { mutableStateMapOf<String, String>() }
+
     LedgerCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = MoharTheme.colors.transferContainer,
@@ -473,7 +631,7 @@ private fun PendingReviewBanner(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Approve to update account balances",
+                            text = "Pick a category chip & approve in 1 tap",
                             style = MaterialTheme.typography.bodySmall,
                             color = MoharTheme.colors.textSecondary
                         )
@@ -481,7 +639,10 @@ private fun PendingReviewBanner(
                 }
                 if (pending.size > 1) {
                     TextButton(
-                        onClick = onApproveAll,
+                        onClick = {
+                            haptics.confirm()
+                            onApproveAll()
+                        },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Icon(MoharIcons.DoneAll, null, modifier = Modifier.size(16.dp))
@@ -502,9 +663,11 @@ private fun PendingReviewBanner(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     pending.take(5).forEach { tx ->
+                        val activeCatId = selectedCategoryOverrides[tx.id] ?: tx.categoryId
                         val accName = accountMap[tx.accountId]?.name ?: "Account"
                         val toName = tx.toAccountId?.let { accountMap[it]?.name }
-                        val catName = tx.categoryId?.let { categoryMap[it]?.name } ?: if (tx.type == TransactionType.TRANSFER) "Self Transfer" else "Other"
+                        val catName = activeCatId?.let { categoryMap[it]?.name }
+                            ?: if (tx.type == TransactionType.TRANSFER) "Self Transfer" else "Other"
                         val subtitle = buildString {
                             append(accName)
                             if (toName != null) append(" → $toName")
@@ -560,13 +723,48 @@ private fun PendingReviewBanner(
                                         }
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(10.dp))
+
+                                // 1-Tap Inline Category Quick-Picker Strip
+                                if (tx.type != TransactionType.TRANSFER) {
+                                    val quickCats = if (tx.type == TransactionType.INCOME) incomeCats else expenseCats
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 8.dp)
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        quickCats.forEach { cat ->
+                                            val isPicked = activeCatId == cat.id
+                                            FilterChip(
+                                                selected = isPicked,
+                                                onClick = {
+                                                    haptics.tap()
+                                                    selectedCategoryOverrides[tx.id] = cat.id
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = categoryIconFor(cat.iconKey),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                },
+                                                label = { Text(cat.name, style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Button(
-                                        onClick = { onApprove(tx) },
+                                        onClick = {
+                                            haptics.confirm()
+                                            onApprove(tx, activeCatId)
+                                        },
                                         modifier = Modifier.weight(1f),
                                         contentPadding = PaddingValues(vertical = 6.dp),
                                         colors = ButtonDefaults.buttonColors(
@@ -578,7 +776,10 @@ private fun PendingReviewBanner(
                                         Text("Approve", style = MaterialTheme.typography.labelLarge)
                                     }
                                     OutlinedButton(
-                                        onClick = { onEdit(tx.id) },
+                                        onClick = {
+                                            haptics.tap()
+                                            onEdit(tx.id)
+                                        },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         Icon(Icons.Default.Edit, null, modifier = Modifier.size(15.dp))
@@ -586,7 +787,10 @@ private fun PendingReviewBanner(
                                         Text("Edit", style = MaterialTheme.typography.labelLarge)
                                     }
                                     IconButton(
-                                        onClick = { onDismiss(tx.id) },
+                                        onClick = {
+                                            haptics.reject()
+                                            onDismiss(tx.id)
+                                        },
                                         modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
@@ -618,6 +822,7 @@ private fun TransactionRowItem(
     tx: TransactionEntity,
     accountMap: Map<String, AccountEntity>,
     categoryMap: Map<String, CategoryEntity>,
+    haptics: MoharHaptics,
     onClick: () -> Unit
 ) {
     val category = tx.categoryId?.let { categoryMap[it] }
@@ -661,7 +866,10 @@ private fun TransactionRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable {
+                haptics.tap()
+                onClick()
+            }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

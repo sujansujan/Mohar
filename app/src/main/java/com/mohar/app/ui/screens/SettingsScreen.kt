@@ -40,6 +40,7 @@ import androidx.core.content.ContextCompat
 import com.mohar.app.service.MoharNotificationListenerService
 import com.mohar.app.ui.MoharUiState
 import com.mohar.app.ui.components.LedgerCard
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.ui.theme.ThemePreference
 import com.mohar.app.util.bsdate.CalendarMode
@@ -198,10 +199,14 @@ private fun SettingsHubRow(
     accentStatus: Boolean = false,
     onClick: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable {
+                haptics.tap()
+                onClick()
+            }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

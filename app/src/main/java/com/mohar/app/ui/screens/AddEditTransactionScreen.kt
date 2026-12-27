@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import com.mohar.app.ui.components.MoharIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,11 +67,14 @@ import com.mohar.app.data.db.TransactionEntity
 import com.mohar.app.data.db.TransactionSource
 import com.mohar.app.data.db.TransactionStatus
 import com.mohar.app.data.db.TransactionType
+import com.mohar.app.data.parser.NepalAutoCategorizer
 import com.mohar.app.ui.MoharUiState
 import com.mohar.app.ui.OcrDraft
 import com.mohar.app.ui.components.CompactNumericKeypad
 import com.mohar.app.ui.components.LedgerCard
+import com.mohar.app.ui.components.MoharIcons
 import com.mohar.app.ui.components.categoryIconFor
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.ui.theme.tabular
 import com.mohar.app.util.CurrencyFormatter
@@ -94,6 +96,7 @@ fun AddEditTransactionScreen(
     onOpenScanner: () -> Unit,
     onBack: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     var existingTx by remember { mutableStateOf<TransactionEntity?>(null) }
 
     var type by remember { mutableStateOf(TransactionType.EXPENSE) }
@@ -181,12 +184,13 @@ fun AddEditTransactionScreen(
         }
     }
 
-    // Smart merchant-to-category memory: auto-selects last category used for this counterparty
-    LaunchedEffect(counterparty, type) {
-        if (!userManuallyPickedCategory && type != TransactionType.TRANSFER && counterparty.trim().length >= 2) {
-            val remembered = lookupMerchantCategory(counterparty)
-            if (remembered != null) {
-                categoryId = remembered
+    // Smart merchant-to-category memory + Nepali keyword auto-categorizer (chiya, khaja, pathao, kotha, tarkari, etc.)
+    LaunchedEffect(counterparty, note, type) {
+        if (!userManuallyPickedCategory && type != TransactionType.TRANSFER && (counterparty.trim().length >= 2 || note.trim().length >= 2)) {
+            val remembered = if (counterparty.trim().length >= 2) lookupMerchantCategory(counterparty) else null
+            val suggested = remembered ?: NepalAutoCategorizer.suggestCategoryId(type, counterparty, note)
+            if (suggested != null) {
+                categoryId = suggested
             }
         }
     }
@@ -235,11 +239,15 @@ fun AddEditTransactionScreen(
                 },
                 actions = {
                     if (existingTx == null) {
-                        IconButton(onClick = onOpenScanner) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            onOpenScanner()
+                        }) {
                             Icon(MoharIcons.DocumentScanner, contentDescription = "Scan bill")
                         }
                     } else {
                         IconButton(onClick = {
+                            haptics.reject()
                             onDelete(existingTx!!.id)
                             onBack()
                         }) {
@@ -286,7 +294,10 @@ fun AddEditTransactionScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { type = t },
+                            .clickable {
+                                haptics.tap()
+                                type = t
+                            },
                         shape = RoundedCornerShape(12.dp),
                         color = if (selected) chipColor else MoharTheme.colors.cardSurface,
                         border = BorderStroke(1.dp, if (selected) chipColor else MoharTheme.colors.divider)
@@ -410,6 +421,7 @@ fun AddEditTransactionScreen(
                         FilterChip(
                             selected = accountId == acc.account.id,
                             onClick = {
+                                haptics.tap()
                                 accountId = acc.account.id
                                 if (paymentMethod.isBlank() || paymentMethod == "Cash") {
                                     paymentMethod = acc.account.name
@@ -459,6 +471,7 @@ fun AddEditTransactionScreen(
                             FilterChip(
                                 selected = categoryId == cat.id,
                                 onClick = {
+                                    haptics.tap()
                                     categoryId = cat.id
                                     userManuallyPickedCategory = true
                                 },
@@ -485,7 +498,10 @@ fun AddEditTransactionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(onClick = { timestamp -= 86_400_000L }) {
+                    IconButton(onClick = {
+                        haptics.tap()
+                        timestamp -= 86_400_000L
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous day")
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -506,10 +522,16 @@ fun AddEditTransactionScreen(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { timestamp = System.currentTimeMillis() }) {
+                        TextButton(onClick = {
+                            haptics.tap()
+                            timestamp = System.currentTimeMillis()
+                        }) {
                             Text("Today", style = MaterialTheme.typography.labelMedium)
                         }
-                        IconButton(onClick = { timestamp += 86_400_000L }) {
+                        IconButton(onClick = {
+                            haptics.tap()
+                            timestamp += 86_400_000L
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next day")
                         }
                     }
@@ -588,6 +610,7 @@ fun AddEditTransactionScreen(
             Button(
                 onClick = {
                     if (parsedAmountPaisa <= 0L) return@Button
+                    haptics.confirm()
                     val entity = TransactionEntity(
                         id = existingTx?.id ?: UUID.randomUUID().toString(),
                         timestamp = timestamp,

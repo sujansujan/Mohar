@@ -631,10 +631,17 @@ class MoharRepository(
             null
         }
 
+        val autoCategoryId = rememberedCategoryId
+            ?: com.mohar.app.data.parser.NepalAutoCategorizer.suggestCategoryId(
+                type = parsed.type,
+                counterparty = parsed.counterparty,
+                remarks = parsed.remarks
+            )
+
         val defaultCategoryId = when (parsed.type) {
             TransactionType.TRANSFER -> null
-            TransactionType.INCOME -> rememberedCategoryId ?: DefaultSeedData.CAT_OTHER_INCOME_ID
-            TransactionType.EXPENSE -> rememberedCategoryId ?: DefaultSeedData.CAT_OTHER_EXPENSE_ID
+            TransactionType.INCOME -> autoCategoryId ?: DefaultSeedData.CAT_OTHER_INCOME_ID
+            TransactionType.EXPENSE -> autoCategoryId ?: DefaultSeedData.CAT_OTHER_EXPENSE_ID
         }
 
         val autoApprove = cachedPrefs.autoApproveKnownMerchants &&

@@ -2,6 +2,26 @@
 
 All notable changes to **Mohar (मोहर)** are documented in this file.
 
+## [1.0.1] - 2026-12-27
+
+A tactile and daily-usability polish release built for faster Nepali transaction entry and ledger triage.
+
+### Added
+- **Nepali Auto-Categorizer (Romanized Nepali + Devanagari + Local Brands)**
+  - Automatically suggests categories across SMS/notification capture, bank statement imports, and manual entry using everyday Nepali vocabulary (e.g. *khaja, chiya, tarkari, chamal, kotha bhada, batti, bijuli, ausadhi, pathao, kapada, talab, firta*, plus Devanagari equivalents like *खाजा, तरकारी, कोठाभाडा, बिजुली, औषधि, तलब*).
+  - Word-boundary-safe matching prevents false positives (e.g., *hotel* won't match *tel*, *coffee* won't match *fee*, *charger* won't match *charge*).
+- **Tactile Haptic Feedback Everywhere**
+  - Crisp native haptic feedback (`MoharHaptics`) across bottom navigation tabs, FABs, custom numeric keypad, filter/category chips, switches, cards, buttons, and save/approve/delete actions.
+- **1-Tap Inline Category Chips in Review Inbox**
+  - Pick or change a pending transaction's category right inside the Home Review Inbox card without opening the full edit screen.
+- **Ledger Search & Account Filtering**
+  - Collapsible search bar on Home to filter by merchant, remark, category, or account name.
+  - Horizontal account filter pills on Home, plus tapping any account card in the Accounts tab jumps straight to that account's filtered ledger.
+
+### Fixed
+- Added dedicated Edit icon on Account cards so tapping the card opens its filtered ledger cleanly.
+- Increased bottom scroll clearance on the Accounts screen so the floating action button never overlaps the Sapati section.
+
 ## [1.0.0] - 2026-12-26
 
 Initial public release of Mohar — a completely offline, privacy-first personal ledger and budgeting app for Nepal.

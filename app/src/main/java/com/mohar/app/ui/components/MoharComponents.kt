@@ -182,11 +182,15 @@ fun LedgerCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     val shape = RoundedCornerShape(16.dp)
     val border = BorderStroke(1.dp, borderColor)
     if (onClick != null) {
         Card(
-            onClick = onClick,
+            onClick = {
+                haptics.tap()
+                onClick()
+            },
             modifier = modifier,
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = containerColor),
@@ -239,10 +243,14 @@ fun CalendarModePill(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberMoharHaptics()
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onToggle),
+            .clickable {
+                haptics.tap()
+                onToggle()
+            },
         shape = RoundedCornerShape(20.dp),
         color = MoharTheme.colors.cardSurface,
         border = BorderStroke(1.dp, MoharTheme.colors.divider)
@@ -285,13 +293,20 @@ fun MonthPeriodSelector(
     onToggleCalendarMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberMoharHaptics()
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(36.dp)) {
+            IconButton(
+                onClick = {
+                    haptics.tap()
+                    onPrevious()
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                     contentDescription = "Previous month"
@@ -314,7 +329,13 @@ fun MonthPeriodSelector(
                     )
                 }
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(36.dp)) {
+            IconButton(
+                onClick = {
+                    haptics.tap()
+                    onNext()
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Next month"
@@ -466,6 +487,7 @@ fun CompactNumericKeypad(
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = rememberMoharHaptics()
     val rows = listOf(
         listOf("1", "2", "3"),
         listOf("4", "5", "6"),
@@ -489,8 +511,14 @@ fun CompactNumericKeypad(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 when (key) {
-                                    "DEL" -> onBackspace()
-                                    else -> onKeyPress(key)
+                                    "DEL" -> {
+                                        haptics.keypad()
+                                        onBackspace()
+                                    }
+                                    else -> {
+                                        haptics.keypad()
+                                        onKeyPress(key)
+                                    }
                                 }
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -528,7 +556,13 @@ fun CompactNumericKeypad(
                         .height(36.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            if (quick == "CLR") onClear() else onKeyPress("+$quick")
+                            if (quick == "CLR") {
+                                haptics.reject()
+                                onClear()
+                            } else {
+                                haptics.keypad()
+                                onKeyPress("+$quick")
+                            }
                         },
                     shape = RoundedCornerShape(10.dp),
                     color = if (quick == "CLR") MoharTheme.colors.expenseContainer else MoharTheme.colors.elevatedSurface,

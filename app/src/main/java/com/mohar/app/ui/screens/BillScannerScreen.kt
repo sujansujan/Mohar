@@ -60,6 +60,7 @@ import com.mohar.app.data.ocr.OcrScanResult
 import com.mohar.app.ui.OcrDraft
 import com.mohar.app.ui.components.LedgerCard
 import com.mohar.app.ui.components.TabularAmountText
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import kotlinx.coroutines.launch
 import java.io.File
@@ -74,6 +75,7 @@ fun BillScannerScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberMoharHaptics()
 
     var hasCameraPerm by remember {
         mutableStateOf(
@@ -111,7 +113,10 @@ fun BillScannerScreen(
             TopAppBar(
                 title = { Text("Scan Receipt") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        haptics.tap()
+                        onBack()
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -236,7 +241,10 @@ fun BillScannerScreen(
                         }
 
                         Button(
-                            onClick = { onUseDraft(OcrDraft(parsed, result.thumbnailPath)) },
+                            onClick = {
+                                haptics.confirm()
+                                onUseDraft(OcrDraft(parsed, result.thumbnailPath))
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
@@ -253,7 +261,10 @@ fun BillScannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
-                    onClick = { galleryLauncher.launch("image/*") },
+                    onClick = {
+                        haptics.tap()
+                        galleryLauncher.launch("image/*")
+                    },
                     modifier = Modifier.weight(1f),
                     enabled = !isProcessing
                 ) {
@@ -265,6 +276,7 @@ fun BillScannerScreen(
                 Button(
                     onClick = {
                         val capture = imageCapture ?: return@Button
+                        haptics.keypad()
                         isProcessing = true
                         errorMessage = null
                         val tempFile = File(context.cacheDir, "mohar_scan_${System.currentTimeMillis()}.jpg")

@@ -72,6 +72,7 @@ import com.mohar.app.data.export.WatchFolderStatementFile
 import com.mohar.app.ui.MoharUiState
 import com.mohar.app.ui.components.LedgerCard
 import com.mohar.app.ui.components.TabularAmountText
+import com.mohar.app.ui.components.rememberMoharHaptics
 import com.mohar.app.ui.theme.MoharTheme
 import com.mohar.app.ui.theme.ThemePreference
 import com.mohar.app.util.CurrencyFormatter
@@ -91,6 +92,7 @@ fun CaptureSettingsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberMoharHaptics()
     var tick by remember { mutableIntStateOf(0) }
     var importCalendarMode by remember(uiState.preferences.calendarMode) {
         mutableStateOf(uiState.preferences.calendarMode)
@@ -123,7 +125,7 @@ fun CaptureSettingsScreen(
             TopAppBar(
                 title = { Text("Auto-Capture & SMS") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -167,7 +169,7 @@ fun CaptureSettingsScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            IconButton(onClick = { tick++ }, modifier = Modifier.size(30.dp)) {
+                            IconButton(onClick = { haptics.tap(); tick++ }, modifier = Modifier.size(30.dp)) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh status", modifier = Modifier.size(18.dp))
                             }
                         }
@@ -188,6 +190,7 @@ fun CaptureSettingsScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    haptics.tap()
                                     openBatterySettings(context)
                                     tick++
                                 },
@@ -200,7 +203,7 @@ fun CaptureSettingsScreen(
                             }
                             if (isXiaomiDevice) {
                                 OutlinedButton(
-                                    onClick = { openXiaomiAutostartSettings(context) },
+                                    onClick = { haptics.tap(); openXiaomiAutostartSettings(context) },
                                     modifier = Modifier.weight(1f),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
@@ -234,6 +237,7 @@ fun CaptureSettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    haptics.tap()
                                     context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                                     tick++
                                 },
@@ -265,6 +269,7 @@ fun CaptureSettingsScreen(
                             if (!smsGranted) {
                                 OutlinedButton(
                                     onClick = {
+                                        haptics.tap()
                                         smsPermLauncher.launch(
                                             arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
                                         )
@@ -276,7 +281,10 @@ fun CaptureSettingsScreen(
                             } else {
                                 Switch(
                                     checked = uiState.preferences.smsCaptureEnabled,
-                                    onCheckedChange = onSetSmsCapture
+                                    onCheckedChange = {
+                                        haptics.tap()
+                                        onSetSmsCapture(it)
+                                    }
                                 )
                             }
                         }
@@ -298,7 +306,10 @@ fun CaptureSettingsScreen(
                             }
                             Switch(
                                 checked = uiState.preferences.autoApproveKnownMerchants,
-                                onCheckedChange = onSetAutoApprove
+                                onCheckedChange = {
+                                    haptics.tap()
+                                    onSetAutoApprove(it)
+                                }
                             )
                         }
 
@@ -319,7 +330,10 @@ fun CaptureSettingsScreen(
                             }
                             Switch(
                                 checked = uiState.preferences.weeklyCheckInEnabled,
-                                onCheckedChange = { onSetWeeklyCheckIn(context, it) }
+                                onCheckedChange = {
+                                    haptics.tap()
+                                    onSetWeeklyCheckIn(context, it)
+                                }
                             )
                         }
                     }
@@ -334,24 +348,24 @@ fun CaptureSettingsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = importCalendarMode == CalendarMode.BS,
-                                    onClick = { importCalendarMode = CalendarMode.BS },
+                                    onClick = { haptics.tap(); importCalendarMode = CalendarMode.BS },
                                     label = { Text("BS") }
                                 )
                                 FilterChip(
                                     selected = importCalendarMode == CalendarMode.AD,
-                                    onClick = { importCalendarMode = CalendarMode.AD },
+                                    onClick = { haptics.tap(); importCalendarMode = CalendarMode.AD },
                                     label = { Text("AD") }
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(
                                     selected = importScope == SmsImportScope.START_OF_MONTH,
-                                    onClick = { importScope = SmsImportScope.START_OF_MONTH },
+                                    onClick = { haptics.tap(); importScope = SmsImportScope.START_OF_MONTH },
                                     label = { Text("Start of Month") }
                                 )
                                 FilterChip(
                                     selected = importScope == SmsImportScope.START_OF_YEAR,
-                                    onClick = { importScope = SmsImportScope.START_OF_YEAR },
+                                    onClick = { haptics.tap(); importScope = SmsImportScope.START_OF_YEAR },
                                     label = { Text("Start of Year") }
                                 )
                             }
@@ -361,7 +375,10 @@ fun CaptureSettingsScreen(
                                 color = MoharTheme.colors.textSecondary
                             )
                             Button(
-                                onClick = { onScanSmsInbox(importCalendarMode, importScope) },
+                                onClick = {
+                                    haptics.confirm()
+                                    onScanSmsInbox(importCalendarMode, importScope)
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("Import SMS")
@@ -390,6 +407,7 @@ fun StatementImportScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberMoharHaptics()
     val bankOrWalletAccounts = remember(uiState.accountsWithBalance) {
         uiState.accountsWithBalance
             .sortedByDescending { it.account.type == AccountType.BANK }
@@ -427,6 +445,7 @@ fun StatementImportScreen(
                 title = { Text("Import Bank Statement") },
                 navigationIcon = {
                     IconButton(onClick = {
+                        haptics.tap()
                         onClearPreview()
                         onBack()
                     }) {
@@ -473,6 +492,7 @@ fun StatementImportScreen(
                                 FilterChip(
                                     selected = selectedAccountId == acc.id,
                                     onClick = {
+                                        haptics.tap()
                                         selectedAccountId = acc.id
                                         onClearPreview()
                                     },
@@ -483,6 +503,7 @@ fun StatementImportScreen(
 
                         Button(
                             onClick = {
+                                haptics.tap()
                                 filePicker.launch(
                                     arrayOf("application/pdf", "text/csv", "text/comma-separated-values", "text/*", "*/*")
                                 )
@@ -533,12 +554,12 @@ fun StatementImportScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!uiState.preferences.statementFolderUri.isNullOrBlank()) {
-                                    IconButton(onClick = onRefreshWatchFolder, modifier = Modifier.size(34.dp)) {
+                                    IconButton(onClick = { haptics.tap(); onRefreshWatchFolder() }, modifier = Modifier.size(34.dp)) {
                                         Icon(Icons.Default.Refresh, contentDescription = "Refresh folder", modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 OutlinedButton(
-                                    onClick = { folderPicker.launch(null) },
+                                    onClick = { haptics.tap(); folderPicker.launch(null) },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Icon(MoharIcons.FolderOpen, null, modifier = Modifier.size(16.dp))
@@ -555,6 +576,7 @@ fun StatementImportScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(enabled = !isParsing) {
+                                            haptics.tap()
                                             onPreviewStatement(Uri.parse(file.uriString), file.name, selectedAccountId)
                                         }
                                         .padding(vertical = 6.dp),
@@ -647,6 +669,7 @@ fun StatementImportScreen(
                                     if (preview.newRows.isEmpty()) {
                                         OutlinedButton(
                                             onClick = {
+                                                haptics.confirm()
                                                 onAlignClosingBalance(
                                                     selectedAccountItem.account.id,
                                                     selectedAccountItem.account.name,
@@ -663,7 +686,10 @@ fun StatementImportScreen(
 
                             if (preview.newRows.isNotEmpty()) {
                                 Button(
-                                    onClick = { onCommitImport(preview.newRows, selectedAccountId) },
+                                    onClick = {
+                                        haptics.confirm()
+                                        onCommitImport(preview.newRows, selectedAccountId)
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
@@ -771,6 +797,7 @@ fun AppearanceSettingsScreen(
     onSetTheme: (ThemePreference) -> Unit,
     onBack: () -> Unit
 ) {
+    val haptics = rememberMoharHaptics()
     val notifPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -780,7 +807,7 @@ fun AppearanceSettingsScreen(
             TopAppBar(
                 title = { Text("Appearance & Calendar") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -802,12 +829,12 @@ fun AppearanceSettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = uiState.preferences.calendarMode == CalendarMode.BS,
-                            onClick = { onSetCalendarMode(CalendarMode.BS) },
+                            onClick = { haptics.tap(); onSetCalendarMode(CalendarMode.BS) },
                             label = { Text("Bikram Sambat (BS)") }
                         )
                         FilterChip(
                             selected = uiState.preferences.calendarMode == CalendarMode.AD,
-                            onClick = { onSetCalendarMode(CalendarMode.AD) },
+                            onClick = { haptics.tap(); onSetCalendarMode(CalendarMode.AD) },
                             label = { Text("Gregorian (AD)") }
                         )
                     }
@@ -819,7 +846,7 @@ fun AppearanceSettingsScreen(
                         ThemePreference.entries.forEach { pref ->
                             FilterChip(
                                 selected = uiState.preferences.themePreference == pref,
-                                onClick = { onSetTheme(pref) },
+                                onClick = { haptics.tap(); onSetTheme(pref) },
                                 label = {
                                     Text(
                                         when (pref) {
@@ -874,6 +901,7 @@ fun StorageSettingsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberMoharHaptics()
     val folderPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -896,7 +924,7 @@ fun StorageSettingsScreen(
             TopAppBar(
                 title = { Text("Backup & Folder Sync") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptics.tap(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -932,7 +960,7 @@ fun StorageSettingsScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = { folderPickerLauncher.launch(null) },
+                            onClick = { haptics.tap(); folderPickerLauncher.launch(null) },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Icon(MoharIcons.FolderOpen, null, modifier = Modifier.size(16.dp))
@@ -958,7 +986,10 @@ fun StorageSettingsScreen(
                         }
                         Switch(
                             checked = uiState.preferences.autoSyncEnabled,
-                            onCheckedChange = onSetAutoSync,
+                            onCheckedChange = {
+                                haptics.tap()
+                                onSetAutoSync(it)
+                            },
                             enabled = !uiState.preferences.syncFolderUri.isNullOrBlank()
                         )
                     }
@@ -976,7 +1007,10 @@ fun StorageSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = onExportNow,
+                            onClick = {
+                                haptics.confirm()
+                                onExportNow()
+                            },
                             modifier = Modifier.weight(1f),
                             enabled = !uiState.preferences.syncFolderUri.isNullOrBlank()
                         ) {
@@ -986,6 +1020,7 @@ fun StorageSettingsScreen(
                         }
                         OutlinedButton(
                             onClick = {
+                                haptics.tap()
                                 importFileLauncher.launch(arrayOf("text/*", "application/octet-stream", "*/*"))
                             },
                             modifier = Modifier.weight(1f)
@@ -998,7 +1033,10 @@ fun StorageSettingsScreen(
 
                     if (!uiState.preferences.syncFolderUri.isNullOrBlank()) {
                         OutlinedButton(
-                            onClick = onImportFromSyncFolder,
+                            onClick = {
+                                haptics.confirm()
+                                onImportFromSyncFolder()
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Import from Sync Folder")
